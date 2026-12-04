@@ -25,6 +25,7 @@ button:disabled{opacity:.5}
 #lb{position:fixed;inset:0;background:rgba(0,0,0,.88);display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px}
 #lb img{max-width:100%;max-height:80%;border-radius:8px}
 #lb p{color:#fff;margin:0}
+#lb a{color:#fff;background:var(--ac);padding:10px 14px;border-radius:10px;text-decoration:none;font-weight:600}
 </style>
 </head>
 <body>
@@ -51,7 +52,7 @@ button:disabled{opacity:.5}
 <input id="q" type="search" placeholder="🔍 ابحث بالاسم أو الرقم">
 <div class="grid" id="grid"></div>
 <div class="msg" id="empty" style="text-align:center;margin-top:20px"></div>
-<div id="lb"><img id="lbi" alt=""><p id="lbt"></p></div>
+<div id="lb"><img id="lbi" alt=""><p id="lbt"></p><div class="row" style="flex:none"><a id="lbl" target="_blank" rel="noopener">فتح الصورة مباشرة</a><button id="lbc">نسخ الرابط</button></div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
@@ -81,7 +82,7 @@ async function load(){
     const t = document.createElement('div');
     const n = document.createElement('span'); n.className = 'n'; n.textContent = '#' + r.id;
     t.append(n, ' ' + r.name); d.append(im, t);
-    d.onclick = ()=>{ $('lbi').src = im.src; $('lbt').textContent = '#' + r.id + ' — ' + r.name; $('lb').style.display = 'flex'; };
+    d.onclick = ()=>{ $('lbi').src = im.src; $('lbt').textContent = '#' + r.id + ' — ' + r.name; $('lbl').href = im.src; $('lbc').textContent = 'نسخ الرابط'; $('lb').style.display = 'flex'; };
     g.appendChild(d);
   });
   $('empty').textContent = data.length ? '' : (q ? 'ما لقيت نتيجة' : 'ما فيه صور للحين');
@@ -91,7 +92,8 @@ function ui(){
   $('who').textContent = user ? user.email : '';
   $('login').style.display = 'none'; $('up').style.display = 'none';
 }
-$('lb').onclick = ()=>{ $('lb').style.display = 'none'; };
+$('lb').onclick = e=>{ if(e.target.closest('a,button')) return; $('lb').style.display = 'none'; };
+$('lbc').onclick = async ()=>{ try{ await navigator.clipboard.writeText($('lbl').href); $('lbc').textContent = 'تم النسخ ✅'; }catch(e){ prompt('انسخ الرابط:', $('lbl').href); } };
 $('q').oninput = ()=>{ clearTimeout(timer); timer = setTimeout(load, 300); };
 $('openUp').onclick = ()=>{ ui(); (user ? $('up') : $('login')).style.display = 'flex'; };
 
