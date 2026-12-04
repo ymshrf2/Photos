@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>خزنة الصور</title>
+<style>
+:root{--bg:#faf7f2;--card:#fff;--tx:#1f1b16;--mu:#7a7167;--ac:#c2410c;--bd:#e7dfd4}
+@media (prefers-color-scheme:dark){:root{--bg:#17140f;--card:#221e18;--tx:#f3ede4;--mu:#a39a8d;--ac:#fb923c;--bd:#38322a}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:900px;padding:16px;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif}
+h1{margin:8px 0 2px;font-size:26px}
+.sub,.msg{color:var(--mu);font-size:13px}
+.box{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:12px;margin:10px 0;display:none;flex-direction:column;gap:8px}
+input{width:100%;padding:11px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);color:var(--tx);font:inherit}
+button{padding:11px 14px;border:0;border-radius:10px;background:var(--ac);color:#fff;font:inherit;font-weight:600;cursor:pointer}
+button.g{background:transparent;color:var(--ac);border:1px solid var(--ac)}
+button:disabled{opacity:.5}
+.row{display:flex;gap:8px}.row>*{flex:1}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:12px}
+.it{background:var(--card);border:1px solid var(--bd);border-radius:12px;overflow:hidden;cursor:pointer}
+.it img{width:100%;aspect-ratio:1;object-fit:cover;display:block;background:var(--bd)}
+.it div{padding:8px;font-size:13px;overflow-wrap:anywhere}
+.n{color:var(--ac);font-weight:700}
+#lb{position:fixed;inset:0;background:rgba(0,0,0,.88);display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px}
+#lb img{max-width:100%;max-height:80%;border-radius:8px}
+#lb p{color:#fff;margin:0}
+</style>
+</head>
+<body>
+<h1>📸 خزنة الصور</h1>
+<div class="sub">كل صورة تنحفظ باسم ورقم للأبد.</div>
+
+<div style="margin:10px 0"><button id="openUp" class="g">+ ارفع صورة</button> <span id="who" class="msg"></span></div>
+
+<div class="box" id="login">
+  <div class="msg">سجل دخول عشان ترفع صورة (التصفح بدون تسجيل).</div>
+  <input id="em" type="email" placeholder="الإيميل" autocomplete="email">
+  <input id="pw" type="password" placeholder="الباسورد (6 أحرف أو أكثر)" autocomplete="current-password">
+  <div class="row"><button id="in">دخول</button><button id="reg" class="g">حساب جديد</button></div>
+  <div class="msg" id="lmsg"></div>
+</div>
+
+<div class="box" id="up">
+  <input id="name" type="text" placeholder="اسم الصورة" maxlength="60">
+  <input id="file" type="file" accept="image/*">
+  <div class="row"><button id="add">رفع</button><button id="out" class="g">خروج</button></div>
+  <div class="msg" id="umsg"></div>
+</div>
+
+<input id="q" type="search" placeholder="🔍 ابحث بالاسم أو الرقم">
+<div class="grid" id="grid"></div>
+<div class="msg" id="empty" style="text-align:center;margin-top:20px"></div>
+<div id="lb"><img id="lbi" alt=""><p id="lbt"></p></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+// ====== غير هذي القيمتين فقط (من Supabase > Project Settings > API) ======
+const SUPABASE_URL = "ضع_الرابط_هنا";
+const SUPABASE_KEY = "ضع_المفتاح_anon_هنا";
+// ========================================================================
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const $ = id => document.getElementById(id);
+let user = null, timer;
+
+function imgUrl(path){ return sb.storage.from('photos').getPublicUrl(path).data.publicUrl; }
+
+async function load(){
+  const q = $('q').value.trim().replace(/[,()%]/g,' ');
+  let req = sb.from('photos').select('id,name,path').order('id',{ascending:false}).limit(200);
+  if(q){
+    const num = /^#?\d+$/.test(q) ? ',id.eq.' + q.replace('#','') : '';
+    req = req.or('name.ilike.%' + q + '%' + num);
+  }
+  const {data,error} = await req;
+  const g = $('grid'); g.innerHTML = '';
+  if(error){ $('empty').textContent = 'خطأ بالتحميل: ' + error.message; return; }
+  data.forEach(r=>{
+    const d = document.createElement('div'); d.className = 'it';
+    const im = document.createElement('img'); im.loading = 'lazy'; im.src = imgUrl(r.path);
+    const t = document.createElement('div');
+    const n = document.createElement('span'); n.className = 'n'; n.textContent = '#' + r.id;
+    t.append(n, ' ' + r.name); d.append(im, t);
+    d.onclick = ()=>{ $('lbi').src = im.src; $('lbt').textContent = '#' + r.id + ' — ' + r.name; $('lb').style.display = 'flex'; };
+    g.appendChild(d);
+  });
+  $('empty').textContent = data.length ? '' : (q ? 'ما لقيت نتيجة' : 'ما فيه صور للحين');
+}
+
+function ui(){
+  $('who').textContent = user ? user.email : '';
+  $('login').style.display = 'none'; $('up').style.display = 'none';
+}
+$('lb').onclick = ()=>{ $('lb').style.display = 'none'; };
+$('q').oninput = ()=>{ clearTimeout(timer); timer = setTimeout(load, 300); };
+$('openUp').onclick = ()=>{ ui(); (user ? $('up') : $('login')).style.display = 'flex'; };
+
+async function auth(signup){
+  const email = $('em').value.trim(), password = $('pw').value, m = $('lmsg');
+  m.textContent = '...';
+  const {data,error} = signup ? await sb.auth.signUp({email,password}) : await sb.auth.signInWithPassword({email,password});
+  if(error){ m.textContent = error.message; return; }
+  if(signup && !data.session){ m.textContent = 'تحقق من إيميلك وأكد الحساب ثم سجل دخول.'; return; }
+  m.textContent = '';
+}
+$('in').onclick = ()=>auth(false);
+$('reg').onclick = ()=>auth(true);
+$('out').onclick = ()=>sb.auth.signOut();
+
+$('add').onclick = async ()=>{
+  const f = $('file').files[0], name = $('name').value.trim(), m = $('umsg');
+  if(!name || !f){ m.textContent = 'اكتب اسم واختر صورة'; return; }
+  if(f.size > 10*1024*1024){ m.textContent = 'الصورة أكبر من 10MB'; return; }
+  $('add').disabled = true; m.textContent = 'جاري الرفع...';
+  const ext = (f.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g,'');
+  const path = crypto.randomUUID() + '.' + ext;
+  const up = await sb.storage.from('photos').upload(path, f, {contentType:f.type});
+  if(up.error){ m.textContent = 'خطأ: ' + up.error.message; $('add').disabled = false; return; }
+  const ins = await sb.from('photos').insert({name,path}).select('id').single();
+  if(ins.error){ m.textContent = 'خطأ: ' + ins.error.message; }
+  else{ m.textContent = 'تمت الإضافة برقم #' + ins.data.id + ' ✅'; $('name').value = ''; $('file').value = ''; load(); }
+  $('add').disabled = false;
+};
+
+sb.auth.onAuthStateChange((_e,session)=>{
+  const was = !!user; user = session ? session.user : null; ui();
+  if(user && !was) $('up').style.display = 'flex';
+});
+load();
+</script>
+</body>
+</html>
